@@ -14,18 +14,20 @@ Examples below use `wa.example.com` for your `WEBHOOK_HOST` and `example.com` fo
 
 2. **Google Cloud project, Sheets API, service account and key.**
    - Create a Google Cloud project for them and enable the Google Sheets API.
-   - Create a service account (`<service-account-email>`) and download its JSON key. The key goes into the secrets file in step 6, never into Git.
+   - Create a service account named `sheets-<person>` (its address is `<service-account-email>`) and download its JSON key. Keep the key file outside the repo (for example `~/.config/whatsapp-kapso-sheets/sheets-<person>.json`, readable only by you); it goes into the secrets file in step 6, never into Git.
    - If key creation is refused, the organisation policy `iam.disableServiceAccountKeyCreation` is on. As Workspace admin, allow key creation for this project only, create the key, and consider turning the policy back on.
    - If the Workspace restricts sharing outside the domain, sharing with the service account (an `iam.gserviceaccount.com` address) needs an exception.
 
 3. **Shared Drive with the two spreadsheets.**
    - Create a Shared Drive of their own, owned by the Workspace domain. Members: the person and `<service-account-email>`. Nobody else.
+   - Keep both spreadsheets in a folder named after the person: `WhatsApp Kapso Sheets/<person>/`.
+   - Name the spreadsheets after the person too: `WhatsApp message log - <person>` and `WhatsApp Don't log - <person>`.
    - Create the log spreadsheet. Set the spreadsheet time zone to `Asia/Jerusalem` (File > Settings).
      - One tab named `Messages`. Row 1 holds these 12 headers, in columns A to L: `Sent at`, `Direction`, `Customer phone`, `Customer name`, `Type`, `Text`, `Media link`, `Message ID`, `Reply to`, `Conversation ID`, `Origin`, `Raw`.
      - Format column A as date-time `yyyy-mm-dd hh:mm:ss` (Format > Number > Custom date and time).
    - Create the "Don't log" spreadsheet.
      - One tab named `Don't log`. Row 1 holds `Phone`, `Name or note`.
-    - Format column A as Plain text (Format > Number > Plain text), so a number typed without dashes (0501234567) keeps its leading 0. The Worker copes either way, but plain text keeps the sheet readable.
+     - Format column A as Plain text (Format > Number > Plain text), so a number typed without dashes (0501234567) keeps its leading 0. The Worker copes either way, but plain text keeps the sheet readable.
    - Copy each spreadsheet's ID from its URL (`https://docs.google.com/spreadsheets/d/<sheet-id>/edit`).
 
 4. **Sharing.** Share the log spreadsheet with `<service-account-email>` as **Editor**, and the "Don't log" spreadsheet as **Viewer**.
