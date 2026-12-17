@@ -16,6 +16,19 @@ cd "$(git rev-parse --show-toplevel)"
 [ "$(git symbolic-ref --short -q HEAD)" = dev ] || { echo "publish-main: run this from dev" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "publish-main: commit or stash your changes on dev first" >&2; exit 1; }
 
+# Switching to main would silently overwrite (and the copy below would then
+# delete) any git-ignored local file that main still tracks, such as an old
+# people/<person>.json. Stop instead.
+clobbered=$(git ls-tree -r --name-only main | while read -r f; do
+  if [ -e "$f" ] && git check-ignore -q --no-index -- "$f"; then echo "$f"; fi
+done)
+if [ -n "$clobbered" ]; then
+  echo "publish-main: main tracks these git-ignored local files; switching to it would overwrite them:" >&2
+  echo "$clobbered" | sed 's/^/  /' >&2
+  echo "publish-main: back them up, or remove them from main first." >&2
+  exit 1
+fi
+
 git checkout -q main
 restore() { git checkout -q dev; }
 trap restore EXIT
