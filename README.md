@@ -43,6 +43,7 @@ service account and sheets, sharing only this code. A copy is chosen with
 | `scripts/deploy.sh` | Deploy one person's copy |
 | `scripts/kapso-webhook.mjs` | Point a person's Kapso webhook at their copy |
 | `docs/adding-a-person.md` | Step-by-step setup for a new person |
+| `docs/README.he.md` | A short introduction in Hebrew for the people who use the logs |
 | `docs/agent-prompts.md` | Prompts (English and Hebrew) for agents that read the log, and how the log is laid out |
 | `docs/superpowers/` | The design document and implementation plan |
 | `send.mjs`, `messages.sh` | Small tools: send a test message, follow the Worker's logs |
