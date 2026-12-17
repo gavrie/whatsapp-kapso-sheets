@@ -38,9 +38,10 @@ service account and sheets, sharing only this code. A copy is chosen with
 |---|---|
 | `src/` | The Worker: `index.js` (entry point), `handle.js` (what to do with each message), `event.js` (message → row), `dont-log.js`, `google.js`, `kapso.js`, `phone.js` |
 | `test/` | Unit tests (`npm test`) |
-| `people/` | One settings file per copy; see [people/README.md](people/README.md) |
+| `people/` | One settings file per copy, local and git-ignored; `example.json` is the committed template. See [people/README.md](people/README.md) |
 | `cloudflare.config.ts` | Worker config, built per person with the `cf` CLI |
 | `scripts/deploy.sh` | Deploy one person's copy |
+| `scripts/publish-main.sh` | Copy the private `dev` branch to the public `main` as one commit |
 | `scripts/kapso-webhook.mjs` | Point a person's Kapso webhook at their copy |
 | `docs/adding-a-person.md` | Step-by-step setup for a new person |
 | `docs/README.he.md` | A short introduction in Hebrew for the people who use the logs |
@@ -62,4 +63,4 @@ service account and sheets, sharing only this code. A copy is chosen with
 - `npm test` runs the tests; `PERSON=<person> npm run dev` runs a copy locally;
   `scripts/deploy.sh <person> --dry-run` builds without deploying.
 
-Secrets live only in git-ignored files (`.env`, `people/<person>.secrets.json`).
+Secrets and per-person settings live only in git-ignored files (`.env`, `people/<person>.json`, `people/<person>.secrets.json`).

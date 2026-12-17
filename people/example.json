@@ -1,10 +1,10 @@
 {
-  "person": "gavrie",
-  "kapsoPhoneNumberId": "597907523413541",
+  "person": "example",
+  "kapsoPhoneNumberId": "",
   "logSheetId": "",
   "dontLogSheetId": "",
   "timeZone": "Asia/Jerusalem",
   "sheetLogging": true,
-  "echo": true,
+  "echo": false,
   "cloudflareLogs": true
 }

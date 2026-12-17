@@ -30,7 +30,7 @@ Examples below use `wa.example.com` for your `WEBHOOK_HOST` and `example.com` fo
 
 4. **Sharing.** Share the log spreadsheet with `<service-account-email>` as **Editor**, and the "Don't log" spreadsheet as **Viewer**.
 
-5. **`people/<person>.json`.** Write this file with every field (`people/README.md` describes each one), then commit it:
+5. **`people/<person>.json`.** Copy `people/example.json` and fill in every field (`people/README.md` describes each one), and keep it local: it is git-ignored and never committed, because it holds private IDs (check with `git status` that it does not show up):
 
    ```json
    {
