@@ -10,8 +10,7 @@
     "dev": "PERSON=${PERSON:-gavrie} cf dev",
     "test": "node --test \"test/**/*.test.js\"",
     "messages": "./messages.sh",
-    "kapso-webhook": "node scripts/kapso-webhook.mjs",
-    "sheet-log": "node --env-file-if-exists=.env sheet-log-workflow.mjs"
+    "kapso-webhook": "node scripts/kapso-webhook.mjs"
   },
   "dependencies": {
     "@kapso/whatsapp-cloud-api": "^0.4.0"

@@ -48,7 +48,6 @@ service account and sheets, sharing only this code. A copy is chosen with
 | `docs/agent-prompts.md` | Prompts (English and Hebrew) for agents that read the log, and how the log is laid out |
 | `docs/superpowers/` | The design document and implementation plan |
 | `send.mjs`, `messages.sh` | Small tools: send a test message, follow the Worker's logs |
-| `apps-script/`, `sheet-log-workflow.mjs` | An earlier prototype (Kapso workflow + Apps Script), to be removed |
 
 ## Using it
 
