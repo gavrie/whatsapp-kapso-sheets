@@ -8,8 +8,8 @@
 // handleDelivery decides per message: log it to the person's Google Sheet,
 // erase it from Kapso (someone on the "Don't log" list), skip it, or drop it
 // while the person's Stop switch is on. Kapso is answered only once that is
-// done, so a failure becomes a 500 and a retry. Echo replies, when on, are
-// sent after answering.
+// done, so a failure becomes a 500 and a retry. The Worker never sends
+// WhatsApp messages itself.
 //
 // The Worker writes to exactly two places in the person's log spreadsheet:
 // new rows appended to Messages, and the cells Status!B1:B3.
@@ -20,7 +20,7 @@
 import { verifyKapsoWebhookSignature } from "@kapso/whatsapp-cloud-api/server";
 import { createGoogle } from "./google.js";
 import { createDontLogList } from "./dont-log.js";
-import { eraseContact, sendEcho } from "./kapso.js";
+import { eraseContact } from "./kapso.js";
 import { handleDelivery } from "./handle.js";
 import { toSheetsDateTime } from "./event.js";
 
@@ -92,7 +92,7 @@ export default {
     }
 
     const kapso = { apiKey: env.KAPSO_API_KEY, fetch: callFetch };
-    const { status, echoes, statusWrite } = await handleDelivery(eventName, events, {
+    const { status, statusWrite } = await handleDelivery(eventName, events, {
       dontLog,
       appendRows: (rows) => google.appendRows(env.LOG_SHEET_ID, LOG_RANGE, rows),
       writeStatus: ({ state, logged }) => {
@@ -105,19 +105,12 @@ export default {
       },
       eraseContact: (phone) => eraseContact({ ...kapso, baseUrl: env.KAPSO_PLATFORM_BASE_URL }, phone),
       sheetLogging: env.SHEET_LOGGING === "on",
-      echo: env.ECHO === "on",
       timeZone: env.TIME_ZONE,
       log,
     });
 
-    // Kapso expects an answer within 10 seconds; the status write and the
-    // echoes come after.
+    // Kapso expects an answer within 10 seconds; the status write comes after.
     if (statusWrite) ctx.waitUntil(statusWrite);
-    if (echoes.length > 0) {
-      ctx.waitUntil(
-        Promise.all(echoes.map((event) => sendEcho({ ...kapso, baseUrl: env.KAPSO_API_BASE_URL }, event))),
-      );
-    }
     return new Response(null, { status });
   },
 };

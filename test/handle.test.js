@@ -8,7 +8,6 @@ const FRIEND = "972501234567";
 function setup({
   friends = [],
   sheetLogging = true,
-  echo = true,
   stopped = false,
   failDontLog,
   failStopped,
@@ -42,7 +41,6 @@ function setup({
       calls.erase.push(p);
     },
     sheetLogging,
-    echo,
     timeZone: "Asia/Jerusalem",
     log: (l) => calls.logs.push(l),
   };
@@ -51,36 +49,21 @@ function setup({
 
 const RECEIVED = "whatsapp.message.received";
 
-test("customer received: one row, echo when enabled", async () => {
+test("customer received: one row", async () => {
   const { deps, calls } = setup();
   const r = await handleDelivery(RECEIVED, [textReceived], deps);
   assert.equal(r.status, 200);
   assert.equal(calls.append.length, 1);
   assert.equal(calls.append[0].length, 1);
-  assert.deepEqual(r.echoes, [textReceived]);
   assert.equal(calls.erase.length, 0);
 });
 
-test("received event without a top-level event field is echoed", async () => {
-  assert.equal("event" in textReceived, false);
-  const { deps } = setup();
-  const r = await handleDelivery(RECEIVED, [textReceived], deps);
-  assert.deepEqual(r.echoes, [textReceived]);
-});
-
-test("echo disabled gives no echoes", async () => {
-  const { deps } = setup({ echo: false });
-  const r = await handleDelivery(RECEIVED, [textReceived], deps);
-  assert.deepEqual(r.echoes, []);
-});
-
-test("friend received: erased, no append, no echo", async () => {
+test("friend received: erased, no append", async () => {
   const { deps, calls } = setup({ friends: [FRIEND] });
   const r = await handleDelivery(RECEIVED, [textReceived], deps);
   assert.equal(r.status, 200);
   assert.deepEqual(calls.erase, [FRIEND]);
   assert.equal(calls.append.length, 0);
-  assert.deepEqual(r.echoes, []);
 });
 
 test("friend outbound is erased", async () => {
@@ -91,11 +74,10 @@ test("friend outbound is erased", async () => {
   assert.equal(calls.append.length, 0);
 });
 
-test("outbound customer is logged but never echoed", async () => {
+test("outbound customer is logged", async () => {
   const { deps, calls } = setup();
   const r = await handleDelivery("whatsapp.message.sent", [textSent], deps);
   assert.equal(calls.append[0].length, 1);
-  assert.deepEqual(r.echoes, []);
 });
 
 test("sent event without kapso.direction is logged as out to the recipient", async () => {
@@ -108,7 +90,6 @@ test("sent event without kapso.direction is logged as out to the recipient", asy
   const row = calls.append[0][0];
   assert.equal(row[1], "out");
   assert.equal(row[2], "+972507654321");
-  assert.deepEqual(r.echoes, []);
 });
 
 test("username-only sender: nothing happens", async () => {
@@ -117,33 +98,31 @@ test("username-only sender: nothing happens", async () => {
   assert.equal(r.status, 200);
   assert.equal(calls.append.length, 0);
   assert.equal(calls.erase.length, 0);
-  assert.deepEqual(r.echoes, []);
   assert.equal(calls.logs[0].outcome, "skipped");
 });
 
 test("other event names are ignored", async () => {
   const { deps, calls } = setup({ failDontLog: true });
   const r = await handleDelivery("whatsapp.message.delivered", [textReceived], deps);
-  assert.deepEqual(r, { status: 200, echoes: [] });
+  assert.equal(r.status, 200);
   assert.equal(calls.append.length + calls.erase.length, 0);
   assert.equal(calls.logs[0].outcome, "ignored");
 });
 
-test("sheetLogging off: no append, friend still erased, echo still decided", async () => {
+test("sheetLogging off: no append, friend still erased", async () => {
   const off = setup({ sheetLogging: false });
   const r = await handleDelivery(RECEIVED, [textReceived], off.deps);
   assert.equal(off.calls.append.length, 0);
-  assert.deepEqual(r.echoes, [textReceived]);
   const f = setup({ sheetLogging: false, friends: [FRIEND] });
   await handleDelivery(RECEIVED, [textReceived], f.deps);
   assert.deepEqual(f.calls.erase, [FRIEND]);
 });
 
-test("failures give 500 and no echoes", async () => {
+test("failures give 500", async () => {
   for (const opt of [{ failDontLog: true }, { failAppend: true }, { failErase: true, friends: [FRIEND] }]) {
     const { deps, calls } = setup(opt);
     const r = await handleDelivery(RECEIVED, [textReceived], deps);
-    assert.deepEqual(r, { status: 500, echoes: [] });
+    assert.equal(r.status, 500);
     assert.equal(calls.logs.at(-1).outcome, "failed");
     assert.ok(!JSON.stringify(calls.logs).includes("boom"));
   }
@@ -166,7 +145,7 @@ test("a row that cannot be built is logged as error kind row", async () => {
   const { deps, calls } = setup({ sheetLogging: false });
   deps.timeZone = "Not/AZone"; // makes eventToRow throw
   const r = await handleDelivery(RECEIVED, [textReceived], deps);
-  assert.deepEqual(r, { status: 500, echoes: [] });
+  assert.equal(r.status, 500);
   assert.deepEqual(calls.logs, [
     { event: RECEIVED, messageId: textReceived.message.id, outcome: "failed", error: "row" },
   ]);
@@ -186,7 +165,6 @@ test("batch: one erase, one append with 2 rows, erase before append", async () =
   assert.equal(calls.append.length, 1);
   assert.equal(calls.append[0].length, 2);
   assert.deepEqual(order, ["erase", "append"]);
-  assert.equal(r.echoes.length, 2);
 });
 
 test("log lines hold only event, messageId, outcome (and error kind)", async () => {
@@ -210,7 +188,6 @@ test("stopped: a customer message is dropped and the status says stopped", async
   const { deps, calls } = setup({ stopped: true });
   const r = await handleDelivery(RECEIVED, [textReceived], deps);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.echoes, []);
   assert.equal(calls.append.length, 0);
   assert.equal(calls.has, 0);
   assert.deepEqual(calls.logs, [{ event: RECEIVED, messageId: textReceived.message.id, outcome: "stopped" }]);
@@ -249,7 +226,6 @@ test("a failed status write does not change the result and logs nothing from the
   const { deps, calls } = setup({ failStatus: true });
   const r = await handleDelivery(RECEIVED, [textReceived], deps);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.echoes, [textReceived]);
   assert.equal(calls.append.length, 1);
   await r.statusWrite;
   const statusLine = calls.logs.find((l) => l.outcome === "status_failed");

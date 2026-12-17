@@ -35,7 +35,8 @@ up once per person.
   to the log, and the Worker erases that contact from Kapso.
 - Nothing about messages is stored on Cloudflare. The Worker's own logs carry
   IDs and outcomes only, never names, numbers or text, and can be turned off.
-- Sheet logging, the echo, and Cloudflare logging can each be switched off.
+- Sheet logging and Cloudflare logging can each be switched off. (The echo,
+  a Sandbox test feature, was later removed: the Worker never replies.)
 - Each person's setup is a complete, separate copy that shares only the code
   with the others, so it can later be handed to that person entirely.
 

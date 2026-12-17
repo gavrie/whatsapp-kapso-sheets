@@ -5,6 +5,5 @@
   "dontLogSheetId": "",
   "timeZone": "Asia/Jerusalem",
   "sheetLogging": true,
-  "echo": false,
   "cloudflareLogs": true
 }

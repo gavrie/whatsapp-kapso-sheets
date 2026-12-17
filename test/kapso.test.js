@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eraseContact, sendEcho } from "../src/kapso.js";
+import { eraseContact } from "../src/kapso.js";
 
 function fakeFetch(status, body = "{}") {
   const calls = [];
@@ -44,30 +44,3 @@ const received = {
   phone_number_id: "pn-1",
   message: { id: "wamid.TEST1", from: "972501234567", type: "text", text: { body: "hi" } },
 };
-
-test("sendEcho replies through the Meta proxy quoting the message", async () => {
-  const fetch = fakeFetch(200, JSON.stringify({ messages: [{ id: "wamid.REPLY" }] }));
-  await sendEcho({ apiKey: "k", fetch }, received);
-  assert.equal(fetch.calls.length, 1);
-  assert.match(fetch.calls[0].url, /^https:\/\/api\.kapso\.ai\/meta\/whatsapp\/.*\/messages$/);
-  const req = fetch.calls[0].request;
-  const body = JSON.parse(req instanceof Request ? await req.text() : fetch.calls[0].init.body);
-  assert.equal(body.context.message_id, "wamid.TEST1");
-  assert.equal(body.text.body, "Echo: hi");
-});
-
-test("sendEcho ignores outbound events", async () => {
-  const fetch = fakeFetch(200);
-  await sendEcho({ apiKey: "k", fetch }, { ...received, message: { ...received.message, kapso: { direction: "outbound" } } });
-  assert.equal(fetch.calls.length, 0);
-});
-
-test("sendEcho never throws and logs only the message ID on failure", async (t) => {
-  const errors = [];
-  t.mock.method(console, "error", (...a) => errors.push(a.join(" ")));
-  await sendEcho({ apiKey: "k", fetch: fakeFetch(500, "nope") }, received);
-  assert.equal(errors.length, 1);
-  assert.ok(errors[0].includes("wamid.TEST1"));
-  assert.ok(!errors[0].includes("972501234567"));
-  assert.ok(!errors[0].includes("hi"));
-});

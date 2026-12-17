@@ -35,7 +35,6 @@ const fieldTypes = {
   dontLogSheetId: "string",
   timeZone: "string",
   sheetLogging: "boolean",
-  echo: "boolean",
   cloudflareLogs: "boolean",
 } as const;
 for (const [field, type] of Object.entries(fieldTypes)) {
@@ -71,20 +70,15 @@ export default defineConfig({
       DONT_LOG_SHEET_ID: bindings.text(settings.dontLogSheetId),
       TIME_ZONE: bindings.text(settings.timeZone),
       SHEET_LOGGING: onOff(settings.sheetLogging),
-      ECHO: onOff(settings.echo),
       // Shared with this person's Kapso webhook.
       KAPSO_WEBHOOK_SECRET: bindings.secret(),
-      // This person's Kapso project: erasing contacts and sending echoes.
+      // This person's Kapso project: erasing contacts.
       KAPSO_API_KEY: bindings.secret(),
       // The whole service-account key file, as one JSON string.
       GOOGLE_SERVICE_ACCOUNT_KEY: bindings.secret(),
-      // Local tests only: `KAPSO_API_BASE_URL=http://localhost:4010 npm run dev`
-      // sends the echo replies to a mock instead of Kapso, and
-      // KAPSO_PLATFORM_BASE_URL does the same for erasing. Unset, the Worker
-      // uses Kapso's API.
-      ...(process.env.KAPSO_API_BASE_URL
-        ? { KAPSO_API_BASE_URL: bindings.text(process.env.KAPSO_API_BASE_URL) }
-        : {}),
+      // Local tests only: `KAPSO_PLATFORM_BASE_URL=http://localhost:4010 npm run dev`
+      // sends erase requests to a mock instead of Kapso. Unset, the Worker uses
+      // Kapso's API.
       ...(process.env.KAPSO_PLATFORM_BASE_URL
         ? { KAPSO_PLATFORM_BASE_URL: bindings.text(process.env.KAPSO_PLATFORM_BASE_URL) }
         : {}),

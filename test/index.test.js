@@ -81,7 +81,6 @@ function env(overrides = {}) {
     DONT_LOG_SHEET_ID: "DONT-LOG-SHEET",
     TIME_ZONE: "Asia/Jerusalem",
     SHEET_LOGGING: "on",
-    ECHO: "on",
     KAPSO_WEBHOOK_SECRET: SECRET,
     KAPSO_API_KEY: "test-kapso-key",
     GOOGLE_SERVICE_ACCOUNT_KEY: serviceAccountKey,
@@ -148,25 +147,8 @@ test("Google failing gets 500 so Kapso retries", async () => {
   assert.equal(c.waits.length, 0);
 });
 
-test("with ECHO on, the echo is sent after answering", async () => {
-  const c = ctx();
-  const res = await worker.fetch(delivery(textReceived), env({ ECHO: "on" }), c);
-  assert.equal(res.status, 200);
-  assert.ok(c.waits.every((w) => w instanceof Promise));
-  await Promise.all(c.waits);
-  assert.ok(calls.some((call) => call.url.startsWith(PROXY) && call.method === "POST"));
-});
-
-test("with ECHO off, nothing is sent after answering", async () => {
-  const c = ctx();
-  const res = await worker.fetch(delivery(textReceived), env({ ECHO: "off" }), c);
-  assert.equal(res.status, 200);
-  await Promise.all(c.waits);
-  assert.ok(!calls.some((call) => call.url.startsWith(PROXY)));
-});
-
 test("with SHEET_LOGGING off, nothing is appended", async () => {
-  const res = await worker.fetch(delivery(textReceived), env({ SHEET_LOGGING: "off", ECHO: "off" }), ctx());
+  const res = await worker.fetch(delivery(textReceived), env({ SHEET_LOGGING: "off" }), ctx());
   assert.equal(res.status, 200);
   assert.equal(appends().length, 0);
 });
@@ -185,7 +167,7 @@ test("a message with someone on the Don't log list erases the contact in Kapso",
 test("a batch delivery is handled event by event", async () => {
   const batch = { batch: true, data: [textReceived, { ...textReceived, message: { ...textReceived.message, id: "wamid.TEXT2" } }] };
   const c = ctx();
-  const res = await worker.fetch(delivery(batch), env({ ECHO: "off" }), c);
+  const res = await worker.fetch(delivery(batch), env(), c);
   assert.equal(res.status, 200);
   assert.equal(appends().length, 1);
   assert.equal(JSON.parse(appends()[0].body).values.length, 2);
@@ -297,9 +279,17 @@ test("a missing Status tab (HTTP 400 on the status write) still logs the row and
 
 test("the status write runs after answering Kapso, in waitUntil", async () => {
   const c = ctx();
-  const res = await worker.fetch(delivery(textReceived), env({ ECHO: "off" }), c);
+  const res = await worker.fetch(delivery(textReceived), env(), c);
   assert.equal(res.status, 200);
   assert.equal(c.waits.length, 1);
   await Promise.all(c.waits);
   assert.equal(statusWrites().length, 1);
+});
+
+test("the Worker never replies to customers, even with an old ECHO setting", async () => {
+  const c = ctx();
+  const res = await worker.fetch(delivery(textReceived), env({ ECHO: "on" }), c);
+  assert.equal(res.status, 200);
+  await Promise.all(c.waits);
+  assert.ok(!calls.some((call) => call.url.startsWith(PROXY)), "no message was sent");
 });

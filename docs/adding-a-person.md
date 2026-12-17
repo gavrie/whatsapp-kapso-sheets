@@ -44,13 +44,11 @@ Examples below use `wa.example.com` for your `WEBHOOK_HOST` and `example.com` fo
      "dontLogSheetId": "<Don't log spreadsheet ID, from step 3>",
      "timeZone": "Asia/Jerusalem",
      "sheetLogging": true,
-     "echo": false,
      "cloudflareLogs": true
    }
    ```
 
    - `person` must match the file name. All values are strings except the three switches, which are `true` or `false`; the build stops with an error otherwise.
-   - `echo` must be `false` for a real number: it replies to every incoming message and is for Sandbox testing only.
    - `cloudflareLogs` turns on Workers Logs (event name, message ID and outcome only).
 
 6. **`people/<person>.secrets.json`** (git-ignored; check with `git status` that it does not show up):
