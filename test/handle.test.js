@@ -5,14 +5,33 @@ import { textReceived, textSent, usernameOnlyReceived } from "./fixtures/events.
 
 const FRIEND = "972501234567";
 
-function setup({ friends = [], sheetLogging = true, echo = true, failDontLog, failAppend, failErase } = {}) {
-  const calls = { append: [], erase: [], logs: [] };
+function setup({
+  friends = [],
+  sheetLogging = true,
+  echo = true,
+  stopped = false,
+  failDontLog,
+  failStopped,
+  failAppend,
+  failErase,
+  failStatus,
+} = {}) {
+  const calls = { append: [], erase: [], logs: [], status: [], has: 0 };
   const deps = {
     dontLog: {
       has: async (p) => {
+        calls.has += 1;
         if (failDontLog) throw new Error("boom +972501234567");
         return friends.includes(p);
       },
+      isStopped: async () => {
+        if (failStopped) throw new Error("boom +972501234567");
+        return stopped;
+      },
+    },
+    writeStatus: async (s) => {
+      calls.status.push(s);
+      if (failStatus) throw new Error("status boom +972501234567");
     },
     appendRows: async (rows) => {
       if (failAppend) throw new Error("boom");
@@ -183,4 +202,100 @@ test("log lines hold only event, messageId, outcome (and error kind)", async () 
   for (const s of ["972501234567", "501234567", "Test Customer", "world"]) {
     assert.ok(!text.includes(s), s);
   }
+});
+
+// The Stop switch and the status line.
+
+test("stopped: a customer message is dropped and the status says stopped", async () => {
+  const { deps, calls } = setup({ stopped: true });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.echoes, []);
+  assert.equal(calls.append.length, 0);
+  assert.equal(calls.has, 0);
+  assert.deepEqual(calls.logs, [{ event: RECEIVED, messageId: textReceived.message.id, outcome: "stopped" }]);
+  await r.statusWrite;
+  assert.deepEqual(calls.status, [{ state: "stopped", logged: false }]);
+});
+
+test("stopped: a friend is not erased", async () => {
+  const { deps, calls } = setup({ stopped: true, friends: [FRIEND] });
+  await handleDelivery(RECEIVED, [textReceived], deps);
+  assert.equal(calls.erase.length, 0);
+});
+
+test("running: a logged customer message writes running and logged", async () => {
+  const { deps, calls } = setup();
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  await r.statusWrite;
+  assert.deepEqual(calls.status, [{ state: "running", logged: true }]);
+});
+
+test("running with sheet logging off: status says not logged", async () => {
+  const { deps, calls } = setup({ sheetLogging: false });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  await r.statusWrite;
+  assert.deepEqual(calls.status, [{ state: "running", logged: false }]);
+});
+
+test("running, friend only: status says not logged", async () => {
+  const { deps, calls } = setup({ friends: [FRIEND] });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  await r.statusWrite;
+  assert.deepEqual(calls.status, [{ state: "running", logged: false }]);
+});
+
+test("a failed status write does not change the result and logs nothing from the error", async () => {
+  const { deps, calls } = setup({ failStatus: true });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.echoes, [textReceived]);
+  assert.equal(calls.append.length, 1);
+  await r.statusWrite;
+  const statusLine = calls.logs.find((l) => l.outcome === "status_failed");
+  assert.deepEqual(statusLine, { event: RECEIVED, messageId: null, outcome: "status_failed" });
+  assert.ok(!JSON.stringify(calls.logs).includes("972501234567"));
+});
+
+test("a failed switch read answers 500 and writes no status", async () => {
+  const { deps, calls } = setup({ failStopped: true });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  assert.equal(r.status, 500);
+  assert.deepEqual(calls.status, []);
+  assert.deepEqual(calls.logs, [{ event: RECEIVED, messageId: textReceived.message.id, outcome: "failed", error: "dont_log" }]);
+});
+
+test("receipts check neither the switch nor the status", async () => {
+  const { deps, calls } = setup({ failStopped: true, failStatus: true });
+  const r = await handleDelivery("whatsapp.message.delivered", [textReceived], deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual(calls.status, []);
+});
+
+test("a delivery that fails writes no status", async () => {
+  const { deps, calls } = setup({ failAppend: true });
+  const r = await handleDelivery(RECEIVED, [textReceived], deps);
+  assert.equal(r.status, 500);
+  assert.deepEqual(calls.status, []);
+});
+
+test("the answer to Kapso does not wait for the status write", async () => {
+  const { deps } = setup();
+  deps.writeStatus = () => new Promise(() => {}); // never settles
+  const r = await Promise.race([
+    handleDelivery(RECEIVED, [textReceived], deps),
+    new Promise((resolve) => setTimeout(() => resolve("timed out"), 200)),
+  ]);
+  assert.notEqual(r, "timed out");
+  assert.equal(r.status, 200);
+  assert.ok(r.statusWrite instanceof Promise);
+});
+
+test("stopped: a batch with a friend logs stopped for each event and erases no one", async () => {
+  const friendEvent = { ...textReceived, conversation: { ...textReceived.conversation, phone_number: "+972509990000" } };
+  const { deps, calls } = setup({ stopped: true, friends: ["972509990000"] });
+  const r = await handleDelivery(RECEIVED, [textReceived, friendEvent], deps);
+  assert.equal(r.status, 200);
+  assert.equal(calls.erase.length, 0);
+  assert.equal(calls.logs.filter((l) => l.outcome === "stopped").length, 2);
 });

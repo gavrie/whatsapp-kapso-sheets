@@ -55,7 +55,8 @@ up once per person.
   Cloudflare logs, or in any Cloudflare storage.
 - The Worker erases a customer from Kapso.
 - The Worker changes anything in the log spreadsheet other than appending
-  rows to its own tab, so Alice's agent can't rely on the rest of the file.
+  rows to `Messages` and overwriting `Status!B1:B3` (the status line, added by
+  the stop-switch design), so Alice's agent can't rely on the rest of the file.
 - One person's messages reach another person's log, or one person's copy
   holds another person's keys or data.
 

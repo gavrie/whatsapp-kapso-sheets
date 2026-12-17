@@ -33,6 +33,10 @@ before(async () => {
 let calls;
 let logs;
 let googleFails;
+// The Stop switch (Control!B1) and the Status write, per test.
+let controlValues;
+let controlStatus;
+let statusWriteStatus;
 const realFetch = globalThis.fetch;
 const realLog = console.log;
 
@@ -40,6 +44,9 @@ beforeEach(() => {
   calls = [];
   logs = [];
   googleFails = false;
+  controlValues = [[false]];
+  controlStatus = 200;
+  statusWriteStatus = 200;
   console.log = (line) => logs.push(line);
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
@@ -48,6 +55,10 @@ beforeEach(() => {
       if (googleFails) return new Response("{}", { status: 500 });
       if (url === TOKEN_URI) return Response.json({ access_token: "tok", expires_in: 3600 });
       if (url.includes(":append")) return Response.json({});
+      if (url.includes("values:batchUpdate")) return Response.json({}, { status: statusWriteStatus });
+      if (url.includes("/values/Control")) {
+        return controlStatus === 200 ? Response.json({ values: controlValues }) : Response.json({}, { status: controlStatus });
+      }
       return Response.json({ values: DONT_LOG_ROWS });
     }
     if (url.startsWith(PLATFORM)) return new Response(null, { status: 204 });
@@ -141,8 +152,7 @@ test("with ECHO on, the echo is sent after answering", async () => {
   const c = ctx();
   const res = await worker.fetch(delivery(textReceived), env({ ECHO: "on" }), c);
   assert.equal(res.status, 200);
-  assert.equal(c.waits.length, 1);
-  assert.ok(c.waits[0] instanceof Promise);
+  assert.ok(c.waits.every((w) => w instanceof Promise));
   await Promise.all(c.waits);
   assert.ok(calls.some((call) => call.url.startsWith(PROXY) && call.method === "POST"));
 });
@@ -151,7 +161,7 @@ test("with ECHO off, nothing is sent after answering", async () => {
   const c = ctx();
   const res = await worker.fetch(delivery(textReceived), env({ ECHO: "off" }), c);
   assert.equal(res.status, 200);
-  assert.equal(c.waits.length, 0);
+  await Promise.all(c.waits);
   assert.ok(!calls.some((call) => call.url.startsWith(PROXY)));
 });
 
@@ -168,7 +178,8 @@ test("a message with someone on the Don't log list erases the contact in Kapso",
   assert.equal(appends().length, 0);
   const erase = calls.filter((call) => call.method === "DELETE");
   assert.deepEqual(erase.map((call) => call.url), [`${PLATFORM}/whatsapp/contacts/%2B972507654321`]);
-  assert.equal(c.waits.length, 0);
+  await Promise.all(c.waits);
+  assert.ok(!calls.some((call) => call.url.startsWith(PROXY)), "no echo for a friend");
 });
 
 test("a batch delivery is handled event by event", async () => {
@@ -228,4 +239,67 @@ test("a broken service-account key gives 500 and is never logged", async () => {
   assert.equal(res.status, 500);
   assert.ok(logs.length >= 1);
   for (const line of logs) assert.doesNotMatch(line, /SECRET-KEY-MATERIAL/);
+});
+
+// The Stop switch and the Status tab. Stopped cases use their own PERSON: the
+// switch is cached per person for a minute, like the list.
+
+const statusWrites = () => calls.filter((c) => c.url.includes("values:batchUpdate"));
+const appendCalls = () => calls.filter((c) => c.url.includes(":append"));
+
+test("a logged customer message updates Status!B1:B3 on the log sheet in one request", async () => {
+  const res = await worker.fetch(delivery(textReceived), env(), ctx());
+  assert.equal(res.status, 200);
+  assert.equal(statusWrites().length, 1);
+  const w = statusWrites()[0];
+  assert.equal(w.url, "https://sheets.googleapis.com/v4/spreadsheets/LOG-SHEET/values:batchUpdate");
+  const { valueInputOption, data } = JSON.parse(w.body);
+  assert.equal(valueInputOption, "RAW");
+  const byRange = Object.fromEntries(data.map((d) => [d.range, d.values[0][0]]));
+  assert.equal(byRange["Status!B1"], "running");
+  assert.ok(Number.isFinite(byRange["Status!B2"]));
+  assert.ok(Number.isFinite(byRange["Status!B3"]));
+});
+
+test("a ticked Stop box: no row, 200, and the status says stopped without a logged time", async () => {
+  controlValues = [[true]];
+  const res = await worker.fetch(
+    delivery(textReceived, { path: "/stopped-one/webhook" }),
+    env({ PERSON: "stopped-one" }),
+    ctx(),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(appendCalls().length, 0);
+  const data = JSON.parse(statusWrites()[0].body).data;
+  const byRange = Object.fromEntries(data.map((d) => [d.range, d.values[0][0]]));
+  assert.equal(byRange["Status!B1"], "stopped");
+  assert.equal("Status!B2" in byRange, false);
+  assert.ok(Number.isFinite(byRange["Status!B3"]));
+});
+
+test("a missing Control tab (HTTP 400): no row and 200, not a retry", async () => {
+  controlStatus = 400;
+  const res = await worker.fetch(
+    delivery(textReceived, { path: "/stopped-two/webhook" }),
+    env({ PERSON: "stopped-two" }),
+    ctx(),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(appendCalls().length, 0);
+});
+
+test("a missing Status tab (HTTP 400 on the status write) still logs the row and answers 200", async () => {
+  statusWriteStatus = 400;
+  const res = await worker.fetch(delivery(textReceived), env(), ctx());
+  assert.equal(res.status, 200);
+  assert.equal(appendCalls().length, 1);
+});
+
+test("the status write runs after answering Kapso, in waitUntil", async () => {
+  const c = ctx();
+  const res = await worker.fetch(delivery(textReceived), env({ ECHO: "off" }), c);
+  assert.equal(res.status, 200);
+  assert.equal(c.waits.length, 1);
+  await Promise.all(c.waits);
+  assert.equal(statusWrites().length, 1);
 });

@@ -25,9 +25,11 @@ Examples below use `wa.example.com` for your `WEBHOOK_HOST` and `example.com` fo
    - Create the log spreadsheet. Set the spreadsheet time zone to `Asia/Jerusalem` (File > Settings).
      - One tab named `Messages`. Row 1 holds these 12 headers, in columns A to L: `Sent at`, `Direction`, `Customer phone`, `Customer name`, `Type`, `Text`, `Media link`, `Message ID`, `Reply to`, `Conversation ID`, `Origin`, `Raw`.
      - Format column A as date-time `yyyy-mm-dd hh:mm:ss` (Format > Number > Custom date and time).
+     - A second tab named `Status`: `A1:A3` = `State`, `Last message logged`, `Last checked`, and in `A4` one line of help (updated on each message; a quiet day shows an older time). Format `B2:B3` as date-time `yyyy-mm-dd hh:mm:ss`. The Worker overwrites `B1:B3`.
    - Create the "Don't log" spreadsheet.
      - One tab named `Don't log`. Row 1 holds `Phone`, `Name or note`.
      - Format column A as Plain text (Format > Number > Plain text), so a number typed without dashes (0501234567) keeps its leading 0. The Worker copes either way, but plain text keeps the sheet readable.
+     - A second tab named `Control`: `A1` = `Stop / עצור`, `B1` = a checkbox (Insert > Checkbox), left unticked, and in `A2` one line of help: tick to stop all logging, untick to start again. The Worker runs only while `B1` is unticked; a missing tab or an empty `B1` counts as stopped.
    - Copy each spreadsheet's ID from its URL (`https://docs.google.com/spreadsheets/d/<sheet-id>/edit`).
 
 4. **Sharing.** Share the log spreadsheet with `<service-account-email>` as **Editor**, and the "Don't log" spreadsheet as **Viewer**.

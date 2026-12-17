@@ -22,7 +22,8 @@
 שהוספתם מספר נשארות בגיליון, ואפשר למחוק אותן ידנית.
 
 **הגיליון שלכם.** הוא משותף רק איתכם (ועם הסוכן שלכם, אם תיתנו לו גישה).
-עדיף לא לערוך את הלשונית "Messages", ולבקש מהסוכן לכתוב תוצאות ללשוניות
+את הלשוניות "Status" ו-"Control" לא עורכים, חוץ מתיבת העצירה (ראו את
+[ההסבר הקצר](README.he.md)). עדיף לא לערוך את הלשונית "Messages", ולבקש מהסוכן לכתוב תוצאות ללשוניות
 אחרות. לפעמים אותה הודעה מופיעה פעמיים; ה-Message ID שלה זהה, והסוכן
 יודע לספור אותה פעם אחת.
 
@@ -108,7 +109,7 @@ Rules:
   Sunday.
 - Messages are mostly in Hebrew. Voice-note transcripts may contain errors;
   say when you're unsure what was meant.
-- Never edit or delete anything in the "Messages" tab. Write your results to
+- Never edit or delete anything in the "Messages" or "Status" tabs. Write your results to
   a separate tab when asked.
 - Answer in [Hebrew/English].
 ```
@@ -135,7 +136,7 @@ K Origin – מקור ההודעה, L Raw – כל הנתונים ב-JSON (לה�
   ל-Sent at של אותה הודעה, לא ביחס להיום. שבוע העבודה בישראל מתחיל ביום ראשון.
 - רוב ההודעות בעברית. בתמלול של הודעות קוליות יכולות להיות טעויות; לציין
   כשלא ברור מה התכוונו.
-- אסור לערוך או למחוק שום דבר בלשונית "Messages". כשמתבקש, לכתוב את
+- אסור לערוך או למחוק שום דבר בלשוניות "Messages" ו-"Status". כשמתבקש, לכתוב את
   התוצאות ללשונית נפרדת.
 - לענות ב[עברית/אנגלית].
 ```

@@ -2,6 +2,13 @@
 // it for an access token (cached), and makes two Sheets API v4 calls.
 // Runs in Cloudflare Workers and Node 22+ (global crypto.subtle, fetch, btoa).
 
+// Errors carry the HTTP status as a number (status) and where it came from
+// (source: "token" for signing in, "sheets" for the Sheets API), never the
+// response body, which could echo data.
+function httpError(message, status, source) {
+  return Object.assign(new Error(`${message}: HTTP ${status}`), { status, source });
+}
+
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const REFRESH_MARGIN_MS = 60_000;
@@ -60,7 +67,7 @@ export function createGoogle({ serviceAccountKey, fetch, now = Date.now }) {
         assertion: `${signingInput}.${b64url(new Uint8Array(sig))}`,
       }).toString(),
     });
-    if (!res.ok) throw new Error(`Google token request failed: HTTP ${res.status}`);
+    if (!res.ok) throw httpError("Google token request failed", res.status, "token");
     const data = await res.json();
     token = data.access_token;
     tokenExpiresAt = now() + data.expires_in * 1000;
@@ -81,7 +88,7 @@ export function createGoogle({ serviceAccountKey, fetch, now = Date.now }) {
       init.body = JSON.stringify(body);
     }
     const res = await fetch(url, init);
-    if (!res.ok) throw new Error(`Google Sheets ${method} failed: HTTP ${res.status}`);
+    if (!res.ok) throw httpError(`Google Sheets ${method} failed`, res.status, "sheets");
     return res;
   }
 
@@ -105,6 +112,14 @@ export function createGoogle({ serviceAccountKey, fetch, now = Date.now }) {
         `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=OVERWRITE`,
         { values: rows },
       );
+    },
+
+    // Overwrites each range with its values, all in one request.
+    async batchUpdateValues(spreadsheetId, data) {
+      await sheets("POST", `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`, {
+        valueInputOption: "RAW",
+        data,
+      });
     },
   };
 }

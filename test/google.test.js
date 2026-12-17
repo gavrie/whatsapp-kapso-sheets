@@ -168,3 +168,36 @@ test("non-2xx from the token endpoint throws with status and without body", asyn
     (err) => err.message.includes("401") && !err.message.includes("SECRET-BODY-TEXT"),
   );
 });
+
+test("a failed Sheets call rejects with the HTTP status as a number, not the body", async () => {
+  const key = await makeKey();
+  const { fetch } = setup({ sheetsStatus: 400, sheetsBody: { error: "SECRET-BODY-TEXT" } });
+  const g = createGoogle({ serviceAccountKey: key.json, fetch, now: () => 0 });
+  await assert.rejects(
+    () => g.getValues("S", "Control!B1"),
+    (err) => err.status === 400 && err.source === "sheets" && err.message.includes("400") && !err.message.includes("SECRET-BODY-TEXT"),
+  );
+});
+
+test("batchUpdateValues POSTs RAW values for several ranges in one request", async () => {
+  const key = await makeKey();
+  const { fetch, calls } = setup({ sheetsBody: {} });
+  const g = createGoogle({ serviceAccountKey: key.json, fetch, now: () => 0 });
+  await g.batchUpdateValues("S", [{ range: "Status!B1", values: [["running"]] }]);
+  const call = calls.find((c) => c.url !== TOKEN_URI);
+  assert.equal(call.url, "https://sheets.googleapis.com/v4/spreadsheets/S/values:batchUpdate");
+  assert.equal(call.init.method, "POST");
+  assert.equal(call.init.headers.Authorization, "Bearer tok1");
+  assert.deepEqual(JSON.parse(call.init.body), {
+    valueInputOption: "RAW",
+    data: [{ range: "Status!B1", values: [["running"]] }],
+  });
+});
+
+test("a failed token request is marked as coming from sign-in, not Sheets", async () => {
+  const key = await makeKey();
+  const fetch = async (url) =>
+    String(url) === TOKEN_URI ? new Response("{}", { status: 400 }) : Response.json({ values: [] });
+  const g = createGoogle({ serviceAccountKey: key.json, fetch, now: () => 0 });
+  await assert.rejects(() => g.getValues("S", "Control!B1"), (err) => err.status === 400 && err.source === "token");
+});

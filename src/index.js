@@ -6,9 +6,13 @@
 // secret (X-Webhook-Signature); anything unsigned or forged gets 401.
 //
 // handleDelivery decides per message: log it to the person's Google Sheet,
-// erase it from Kapso (someone on the "Don't log" list), or skip it. Kapso is
-// answered only once that is done, so a failure becomes a 500 and a retry.
-// Echo replies, when on, are sent after answering.
+// erase it from Kapso (someone on the "Don't log" list), skip it, or drop it
+// while the person's Stop switch is on. Kapso is answered only once that is
+// done, so a failure becomes a 500 and a retry. Echo replies, when on, are
+// sent after answering.
+//
+// The Worker writes to exactly two places in the person's log spreadsheet:
+// new rows appended to Messages, and the cells Status!B1:B3.
 //
 // Log lines carry only the event name, message ID and outcome: never phone
 // numbers, names, text, or an exception's message.
@@ -18,6 +22,7 @@ import { createGoogle } from "./google.js";
 import { createDontLogList } from "./dont-log.js";
 import { eraseContact, sendEcho } from "./kapso.js";
 import { handleDelivery } from "./handle.js";
+import { toSheetsDateTime } from "./event.js";
 
 const LOG_RANGE = "Messages!A:L";
 
@@ -87,9 +92,17 @@ export default {
     }
 
     const kapso = { apiKey: env.KAPSO_API_KEY, fetch: callFetch };
-    const { status, echoes } = await handleDelivery(eventName, events, {
+    const { status, echoes, statusWrite } = await handleDelivery(eventName, events, {
       dontLog,
       appendRows: (rows) => google.appendRows(env.LOG_SHEET_ID, LOG_RANGE, rows),
+      writeStatus: ({ state, logged }) => {
+        const now = toSheetsDateTime(Date.now() / 1000, env.TIME_ZONE);
+        return google.batchUpdateValues(env.LOG_SHEET_ID, [
+          { range: "Status!B1", values: [[state]] },
+          ...(logged ? [{ range: "Status!B2", values: [[now]] }] : []),
+          { range: "Status!B3", values: [[now]] },
+        ]);
+      },
       eraseContact: (phone) => eraseContact({ ...kapso, baseUrl: env.KAPSO_PLATFORM_BASE_URL }, phone),
       sheetLogging: env.SHEET_LOGGING === "on",
       echo: env.ECHO === "on",
@@ -97,7 +110,9 @@ export default {
       log,
     });
 
-    // Kapso expects an answer within 10 seconds; the echoes can come after.
+    // Kapso expects an answer within 10 seconds; the status write and the
+    // echoes come after.
+    if (statusWrite) ctx.waitUntil(statusWrite);
     if (echoes.length > 0) {
       ctx.waitUntil(
         Promise.all(echoes.map((event) => sendEcho({ ...kapso, baseUrl: env.KAPSO_API_BASE_URL }, event))),
