@@ -1,6 +1,6 @@
 # Prompts for agents that read the WhatsApp message log
 
-<div dir="rtl" lang="he">
+<div dir="rtl" lang="he" markdown="1">
 
 ## בקצרה: איך זה עובד
 

@@ -1,4 +1,4 @@
-<div dir="rtl" lang="he">
+<div dir="rtl" lang="he" markdown="1">
 
 # הודעות וואטסאפ מלקוחות, ישר לגיליון Google Sheets
 
