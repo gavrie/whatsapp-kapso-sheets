@@ -109,7 +109,7 @@ test("getValues returns [] when values is absent", async () => {
   assert.deepEqual(await g.getValues("S", "A:A"), []);
 });
 
-test("appendRows POSTs rows with RAW and INSERT_ROWS", async () => {
+test("appendRows POSTs rows with RAW and OVERWRITE (fills the preformatted empty rows)", async () => {
   const key = await makeKey();
   const { fetch, calls } = setup();
   const g = createGoogle({ serviceAccountKey: key.json, fetch, now: () => 0 });
@@ -119,7 +119,7 @@ test("appendRows POSTs rows with RAW and INSERT_ROWS", async () => {
   const call = calls[1];
   assert.equal(
     call.url,
-    "https://sheets.googleapis.com/v4/spreadsheets/S/values/Messages!A%3AL:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+    "https://sheets.googleapis.com/v4/spreadsheets/S/values/Messages!A%3AL:append?valueInputOption=RAW&insertDataOption=OVERWRITE",
   );
   assert.equal(call.init.method, "POST");
   assert.equal(call.init.headers.Authorization, "Bearer tok1");

@@ -102,7 +102,7 @@ export function createGoogle({ serviceAccountKey, fetch, now = Date.now }) {
     async appendRows(spreadsheetId, range, rows) {
       await sheets(
         "POST",
-        `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=OVERWRITE`,
         { values: rows },
       );
     },
