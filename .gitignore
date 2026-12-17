@@ -1,0 +1,5 @@
+.env
+node_modules/
+.dev.vars*
+.cloudflare/
+people/*.secrets.json

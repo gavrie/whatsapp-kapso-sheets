@@ -1,0 +1,27 @@
+{
+  "name": "kapso-whatsapp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "send": "node --env-file-if-exists=.env send.mjs",
+    "dev": "PERSON=${PERSON:-gavrie} cf dev",
+    "test": "node --test \"test/**/*.test.js\"",
+    "messages": "./messages.sh",
+    "kapso-webhook": "node scripts/kapso-webhook.mjs",
+    "sheet-log": "node --env-file-if-exists=.env sheet-log-workflow.mjs"
+  },
+  "dependencies": {
+    "@kapso/whatsapp-cloud-api": "^0.4.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.1.1",
+    "cf": "^1.1.0",
+    "vite": "^8.4.4"
+  },
+  "allowScripts": {
+    "workerd@1.20261210.1": true
+  }
+}
